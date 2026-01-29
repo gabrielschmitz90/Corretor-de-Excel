@@ -42,6 +42,13 @@ class DataMasterPremiumBI(ctk.CTk):
                                      height=60, font=("Arial", 18, "bold"), state="disabled")
         self.btn_run.pack(pady=30, padx=50, fill="x")
 
+        # NOVO BOTÃO: Gerar Relatório com Gráficos
+        self.btn_graficos = ctk.CTkButton(self, text="📈 GERAR RELATÓRIO COM GRÁFICOS", 
+                                          command=self.abrir_dialogo_relatorio_graficos,
+                                          fg_color="#9b59b6", hover_color="#8e44ad",
+                                          height=55, font=("Arial", 16, "bold"))
+        self.btn_graficos.pack(pady=10, padx=50, fill="x")
+
         self.progress = ctk.CTkProgressBar(self, mode="indeterminate")
         self.progress.pack(pady=10, padx=50, fill="x")
         self.progress.set(0)
@@ -179,6 +186,233 @@ class DataMasterPremiumBI(ctk.CTk):
     def reset_ui(self):
         self.progress.stop()
         self.btn_run.configure(state="normal")
+
+    # ========================================================================================
+    # NOVA FUNÇÃO: GERAR RELATÓRIO COM GRÁFICOS DE COLUNAS E LINHAS
+    # ========================================================================================
+    def gerar_relatorio_com_graficos(self):
+        """
+        Função que cria um relatório Excel com gráficos de Colunas e Linhas
+        usando dados de vendas (Produto, Vendas, Mês)
+        """
+        try:
+            # Criar DataFrame de exemplo (você pode substituir por seus dados reais)
+            dados_exemplo = {
+                'Produto': ['Notebook', 'Mouse', 'Teclado', 'Monitor', 'Webcam', 'Fone'],
+                'Vendas': [15000, 3500, 4200, 8900, 2100, 1800],
+                'Mês': ['Janeiro', 'Janeiro', 'Janeiro', 'Janeiro', 'Janeiro', 'Janeiro']
+            }
+            
+            # Dados para gráfico de linhas (evolução temporal)
+            dados_linha = {
+                'Mês': ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho'],
+                'Vendas_Total': [35500, 42000, 38900, 45200, 51300, 48700]
+            }
+            
+            df_vendas = pd.DataFrame(dados_exemplo)
+            df_evolucao = pd.DataFrame(dados_linha)
+            
+            # Abrir diálogo para salvar arquivo
+            arquivo_saida = filedialog.asksaveasfilename(
+                defaultextension=".xlsx",
+                filetypes=[("Excel files", "*.xlsx")],
+                title="Salvar Relatório com Gráficos",
+                initialfile=f"Relatorio_Graficos_{int(time.time())}.xlsx"
+            )
+            
+            if not arquivo_saida:
+                return  # Usuário cancelou
+            
+            # Criar arquivo Excel com XlsxWriter
+            with pd.ExcelWriter(arquivo_saida, engine='xlsxwriter') as writer:
+                workbook = writer.book
+                
+                # ==================== ABA 1: DADOS ====================
+                df_vendas.to_excel(writer, sheet_name='Dados', index=False, startrow=1)
+                df_evolucao.to_excel(writer, sheet_name='Dados', index=False, startrow=len(df_vendas) + 4)
+                
+                worksheet_dados = writer.sheets['Dados']
+                
+                # Formatação da aba de Dados
+                header_format = workbook.add_format({
+                    'bold': True,
+                    'bg_color': '#4472C4',
+                    'font_color': 'white',
+                    'border': 1,
+                    'align': 'center'
+                })
+                
+                cell_format = workbook.add_format({
+                    'border': 1,
+                    'align': 'left'
+                })
+                
+                # Aplicar formatação aos cabeçalhos
+                for col_num, value in enumerate(df_vendas.columns.values):
+                    worksheet_dados.write(1, col_num, value, header_format)
+                    worksheet_dados.set_column(col_num, col_num, 15)
+                
+                # Título na aba de Dados
+                title_format = workbook.add_format({
+                    'bold': True,
+                    'font_size': 14,
+                    'font_color': '#1F4E78',
+                    'align': 'center'
+                })
+                worksheet_dados.merge_range('A1:C1', 'DADOS DE VENDAS', title_format)
+                
+                # ==================== ABA 2: DASHBOARD ====================
+                worksheet_dash = workbook.add_worksheet('Dashboard')
+                worksheet_dash.hide_gridlines(2)
+                
+                # Configurar fundo moderno
+                bg_format = workbook.add_format({'bg_color': '#F8F9FA'})
+                for row in range(50):
+                    worksheet_dash.set_row(row, 20, bg_format)
+                
+                # Título do Dashboard
+                dashboard_title_format = workbook.add_format({
+                    'bold': True,
+                    'font_size': 20,
+                    'font_color': '#1F4E78',
+                    'bg_color': '#F8F9FA',
+                    'align': 'center'
+                })
+                worksheet_dash.merge_range('B2:G2', '📊 DASHBOARD DE VENDAS', dashboard_title_format)
+                
+                # ========== GRÁFICO 1: GRÁFICO DE COLUNAS ==========
+                chart_column = workbook.add_chart({'type': 'column'})
+                
+                chart_column.add_series({
+                    'name':       'Vendas por Produto',
+                    'categories': ['Dados', 2, 0, len(df_vendas) + 1, 0],  # Coluna 'Produto'
+                    'values':     ['Dados', 2, 1, len(df_vendas) + 1, 1],  # Coluna 'Vendas'
+                    'fill':       {'color': '#5B9BD5'},
+                    'border':     {'color': '#2E5C8A', 'width': 1},
+                    'data_labels': {
+                        'value': True,
+                        'num_format': 'R$ #,##0',
+                        'font': {'size': 9, 'bold': True}
+                    }
+                })
+                
+                # Personalização do gráfico de colunas
+                chart_column.set_title({
+                    'name': 'Vendas por Produto',
+                    'name_font': {'size': 14, 'bold': True, 'color': '#1F4E78'}
+                })
+                
+                chart_column.set_x_axis({
+                    'name': 'Produtos',
+                    'name_font': {'size': 11, 'bold': True},
+                    'label_position': 'low'
+                })
+                
+                chart_column.set_y_axis({
+                    'name': 'Valores (R$)',
+                    'name_font': {'size': 11, 'bold': True},
+                    'num_format': 'R$ #,##0',
+                    'major_gridlines': {'visible': True, 'line': {'color': '#D9D9D9'}}
+                })
+                
+                chart_column.set_legend({'position': 'top', 'font': {'size': 10}})
+                chart_column.set_style(11)  # Estilo moderno
+                chart_column.set_size({'width': 600, 'height': 350})
+                
+                # Inserir gráfico no Dashboard
+                worksheet_dash.insert_chart('B4', chart_column)
+                
+                # ========== GRÁFICO 2: GRÁFICO DE LINHAS ==========
+                chart_line = workbook.add_chart({'type': 'line'})
+                
+                linha_inicio_evolucao = len(df_vendas) + 5
+                
+                chart_line.add_series({
+                    'name':       'Evolução de Vendas',
+                    'categories': ['Dados', linha_inicio_evolucao, 0, linha_inicio_evolucao + len(df_evolucao) - 1, 0],  # Meses
+                    'values':     ['Dados', linha_inicio_evolucao, 1, linha_inicio_evolucao + len(df_evolucao) - 1, 1],  # Vendas Total
+                    'line':       {'color': '#70AD47', 'width': 3},
+                    'marker':     {
+                        'type': 'circle',
+                        'size': 8,
+                        'fill': {'color': '#70AD47'},
+                        'border': {'color': '#4E7A2F', 'width': 2}
+                    },
+                    'data_labels': {
+                        'value': True,
+                        'num_format': 'R$ #,##0',
+                        'font': {'size': 9, 'bold': True, 'color': '#4E7A2F'}
+                    }
+                })
+                
+                # Personalização do gráfico de linhas
+                chart_line.set_title({
+                    'name': 'Evolução Temporal das Vendas',
+                    'name_font': {'size': 14, 'bold': True, 'color': '#1F4E78'}
+                })
+                
+                chart_line.set_x_axis({
+                    'name': 'Período (Meses)',
+                    'name_font': {'size': 11, 'bold': True}
+                })
+                
+                chart_line.set_y_axis({
+                    'name': 'Vendas Totais (R$)',
+                    'name_font': {'size': 11, 'bold': True},
+                    'num_format': 'R$ #,##0',
+                    'major_gridlines': {'visible': True, 'line': {'color': '#D9D9D9'}}
+                })
+                
+                chart_line.set_legend({'position': 'top', 'font': {'size': 10}})
+                chart_line.set_style(12)  # Estilo visual moderno
+                chart_line.set_size({'width': 600, 'height': 350})
+                
+                # Inserir gráfico de linhas abaixo do gráfico de colunas
+                worksheet_dash.insert_chart('B22', chart_line)
+                
+                # ========== CARD DE MÉTRICAS ==========
+                kpi_format = workbook.add_format({
+                    'bold': True,
+                    'font_size': 12,
+                    'bg_color': '#FFFFFF',
+                    'border': 2,
+                    'border_color': '#4472C4',
+                    'align': 'center',
+                    'valign': 'vcenter'
+                })
+                
+                kpi_value_format = workbook.add_format({
+                    'bold': True,
+                    'font_size': 16,
+                    'font_color': '#27AE60',
+                    'bg_color': '#FFFFFF',
+                    'border': 2,
+                    'border_color': '#4472C4',
+                    'align': 'center',
+                    'valign': 'vcenter',
+                    'num_format': 'R$ #,##0'
+                })
+                
+                worksheet_dash.merge_range('J4:K4', 'TOTAL VENDAS', kpi_format)
+                worksheet_dash.merge_range('J5:K5', df_vendas['Vendas'].sum(), kpi_value_format)
+                
+                worksheet_dash.merge_range('J7:K7', 'PRODUTOS', kpi_format)
+                worksheet_dash.merge_range('J8:K8', len(df_vendas), kpi_format)
+            
+            # Abrir arquivo automaticamente
+            os.startfile(arquivo_saida)
+            
+            messagebox.showinfo("Sucesso", f"✅ Relatório gerado com sucesso!\n\n{arquivo_saida}")
+            self.txt_log.insert("end", f"> ✅ Relatório com Gráficos criado: {os.path.basename(arquivo_saida)}\n")
+            
+        except Exception as e:
+            messagebox.showerror("Erro", f"Erro ao gerar relatório: {str(e)}")
+            self.txt_log.insert("end", f"> ❌ Erro: {str(e)}\n")
+
+    def abrir_dialogo_relatorio_graficos(self):
+        """Função auxiliar para executar em thread"""
+        threading.Thread(target=self.gerar_relatorio_com_graficos, daemon=True).start()
+    # ========================================================================================
 
 if __name__ == "__main__":
     app = DataMasterPremiumBI()
